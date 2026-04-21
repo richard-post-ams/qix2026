@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>QIX 2026. Power Grid Breach</title>
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --neon-cyan: #00fff7;
+    --neon-purple: #b14bff;
+    --neon-pink: #ff37a6;
+    --neon-blue: #2a6bff;
+    --text: #e6f9ff;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: radial-gradient(ellipse at center, #0f0f1a 0%, var(--bg) 80%);
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    color: var(--text);
+    overflow: hidden;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  #wrap {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #game {
+    display: block;
+    background: var(--bg);
+    box-shadow: 0 0 40px rgba(0, 255, 247, 0.25), inset 0 0 60px rgba(177, 75, 255, 0.08);
+    border: 1px solid rgba(0, 255, 247, 0.25);
+    border-radius: 6px;
+    max-width: 100vw;
+    max-height: 100vh;
+  }
+  #hud {
+    position: fixed;
+    top: 14px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 28px;
+    pointer-events: none;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-size: 13px;
+    text-shadow: 0 0 8px var(--neon-cyan);
+    z-index: 5;
+  }
+  #hud .group { display: flex; gap: 22px; align-items: center; }
+  #hud .label { opacity: 0.55; font-size: 10px; }
+  #hud .value { color: var(--neon-cyan); font-size: 18px; }
+  #hud .value.danger { color: var(--neon-pink); }
+  #hud .value.win { color: #9effa0; }
+  #bar {
+    position: fixed;
+    top: 50px; left: 28px; right: 28px;
+    height: 4px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    overflow: hidden;
+    z-index: 5;
+  }
+  #barFill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--neon-purple), var(--neon-cyan));
+    box-shadow: 0 0 10px var(--neon-cyan);
+    transition: width 0.25s ease;
+  }
+  #overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10,10,10,0.78);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    transition: opacity 0.3s;
+  }
+  #overlay.hidden { opacity: 0; pointer-events: none; }
+  .panel {
+    text-align: center;
+    padding: 40px 56px;
+    border: 1px solid rgba(0,255,247,0.35);
+    border-radius: 10px;
+    background: rgba(15,15,25,0.75);
+    box-shadow: 0 0 40px rgba(177,75,255,0.35);
+  }
+  .panel h1 {
+    margin: 0 0 8px 0;
+    font-size: 44px;
+    letter-spacing: 10px;
+    background: linear-gradient(90deg, var(--neon-purple), var(--neon-cyan));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 28px rgba(0,255,247,0.35);
+  }
+  .panel .sub {
+    opacity: 0.75;
+    font-size: 13px;
+    letter-spacing: 3px;
+    margin-bottom: 22px;
+  }
+  .panel .ctrl {
+    font-size: 12px;
+    opacity: 0.7;
+    margin-top: 14px;
+    line-height: 1.7;
+  }
+  .panel button {
+    background: transparent;
+    color: var(--neon-cyan);
+    border: 1px solid var(--neon-cyan);
+    padding: 10px 22px;
+    letter-spacing: 4px;
+    font-size: 13px;
+    cursor: pointer;
+    border-radius: 3px;
+    text-transform: uppercase;
+    transition: all 0.15s;
+  }
+  .panel button:hover {
+    background: var(--neon-cyan);
+    color: #001015;
+    box-shadow: 0 0 20px var(--neon-cyan);
+  }
+  kbd {
+    display: inline-block;
+    border: 1px solid rgba(0,255,247,0.4);
+    border-radius: 3px;
+    padding: 1px 6px;
+    margin: 0 2px;
+    font-family: monospace;
+    background: rgba(0,255,247,0.08);
+  }
+  /* Touch controls, shown on touch-capable devices only. */
+  #touchpad {
+    position: fixed;
+    bottom: 24px;
+    left: 24px;
+    width: 190px;
+    height: 190px;
+    z-index: 6;
+    display: none;
+  }
+  #touchpad .tbtn {
+    position: absolute;
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    background: rgba(10,10,16,0.55);
+    border: 1px solid rgba(0,255,247,0.55);
+    color: var(--neon-cyan);
+    font-size: 22px;
+    line-height: 60px;
+    text-align: center;
+    font-weight: bold;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+    box-shadow: 0 0 14px rgba(0,255,247,0.25);
+    backdrop-filter: blur(4px);
+  }
+  #touchpad .tbtn.active {
+    background: rgba(0,255,247,0.35);
+    color: #001015;
+    box-shadow: 0 0 24px var(--neon-cyan);
+  }
+  #touchpad .up    { top: 0;    left: 64px; }
+  #touchpad .down  { bottom: 0; left: 64px; }
+  #touchpad .left  { left: 0;   top: 64px; }
+  #touchpad .right { right: 0;  top: 64px; }
+  #mobileBtns {
+    position: fixed;
+    bottom: 32px;
+    right: 24px;
+    display: none;
+    gap: 12px;
+    z-index: 6;
+  }
+  #mobileBtns button {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: rgba(10,10,16,0.55);
+    border: 1px solid rgba(0,255,247,0.55);
+    color: var(--neon-cyan);
+    font-size: 20px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  @media (pointer: coarse), (max-width: 860px) {
+    #touchpad, #mobileBtns { display: flex; }
+    #touchpad { display: block; }
+    #hud { font-size: 11px; padding: 0 16px; }
+    #hud .value { font-size: 15px; }
+    #bar { left: 16px; right: 16px; }
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1200" height="750"></canvas>
+</div>
+<div id="hud">
+  <div class="group">
+    <div><div class="label">Lives</div><div class="value" id="lives">3</div></div>
+    <div><div class="label">Score</div><div class="value" id="score">0</div></div>
+  </div>
+  <div class="group">
+    <div style="text-align:right"><div class="label">Captured</div><div class="value" id="pct">0%</div></div>
+    <div style="text-align:right"><div class="label">Target</div><div class="value" style="color:var(--neon-purple)">75%</div></div>
+  </div>
+</div>
+<div id="bar"><div id="barFill"></div></div>
+
+<div id="touchpad" aria-hidden="true">
+  <div class="tbtn up"    data-key="w">&#9650;</div>
+  <div class="tbtn left"  data-key="a">&#9664;</div>
+  <div class="tbtn right" data-key="d">&#9654;</div>
+  <div class="tbtn down"  data-key="s">&#9660;</div>
+</div>
+
+<div id="mobileBtns">
+  <button id="pauseBtn" title="Pause">II</button>
+  <button id="muteBtn" title="Mute">&#9836;</button>
+</div>
+
+<div id="overlay">
+  <div class="panel" id="panel">
+    <h1>QIX 2026</h1>
+    <div class="sub">POWER GRID BREACH</div>
+    <button id="startBtn">ENGAGE</button>
+    <div class="ctrl">
+      Move: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>&#9650;</kbd><kbd>&#9664;</kbd><kbd>&#9660;</kbd><kbd>&#9654;</kbd><br/>
+      Pause: <kbd>P</kbd> &nbsp; Mute: <kbd>M</kbd><br/>
+      Capture 75% of the grid. Avoid the QIX and SPARX.
+    </div>
+  </div>
+</div>
+
+<audio id="bgm" src="loop_qix2.wav" loop preload="auto"></audio>
+
+<script>
+/* =========================================================================
+ * QIX 2026. Single file build.
+ * ======================================================================= */
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width;
+const H = canvas.height;
+const PAD = 60;
+
+// Background image.
+const bgImage = new Image();
+let bgImageReady = false;
+bgImage.onload = () => { bgImageReady = true; };
+bgImage.onerror = () => { console.warn('BackgroundQix.png failed to load'); };
+bgImage.src = 'BackgroundQix.png';
+
+// Audio. Try Web Audio API (gap-free loop) and fall back to the <audio>
+// element if fetch is blocked (e.g. opened from file:// in Chrome/Safari).
+let audioCtx = null;
+let audioBuffer = null;
+let audioSource = null;
+let audioGain = null;
+let audioMuted = false;
+let audioMode = 'none'; // 'webaudio' or 'element'
+const AUDIO_VOLUME = 0.55;
+
+async function loadAudio() {
+  if (audioBuffer) return true;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    if (!audioCtx) audioCtx = new AC();
+    const resp = await fetch('loop_qix2.wav');
+    if (!resp.ok) throw new Error('fetch failed: ' + resp.status);
+    const arr = await resp.arrayBuffer();
+    audioBuffer = await audioCtx.decodeAudioData(arr);
+    return true;
+  } catch (e) {
+    console.warn('Web Audio load failed, using <audio> fallback:', e.message);
+    return false;
+  }
+}
+
+function startAudio() {
+  if (audioBuffer && audioCtx) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (audioSource) return;
+    audioSource = audioCtx.createBufferSource();
+    audioSource.buffer = audioBuffer;
+    audioSource.loop = true;
+    audioGain = audioCtx.createGain();
+    audioGain.gain.value = audioMuted ? 0 : AUDIO_VOLUME;
+    audioSource.connect(audioGain).connect(audioCtx.destination);
+    audioSource.start();
+    audioMode = 'webaudio';
+  } else {
+    const el = document.getElementById('bgm');
+    if (el) {
+      el.volume = AUDIO_VOLUME;
+      el.muted = audioMuted;
+      el.play().catch((e) => console.warn('audio element play failed:', e));
+      audioMode = 'element';
+    }
+  }
+}
+
+function toggleMute() {
+  audioMuted = !audioMuted;
+  if (audioMode === 'webaudio' && audioGain) {
+    audioGain.gain.value = audioMuted ? 0 : AUDIO_VOLUME;
+  } else {
+    const el = document.getElementById('bgm');
+    if (el) el.muted = audioMuted;
+  }
+}
+
+// Synthesized explosion sound effect.
+function playExplosion() {
+  if (audioMuted || !audioCtx) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const now = audioCtx.currentTime;
+
+  // Filtered noise burst (the crackle and blast).
+  const duration = 0.9;
+  const sr = audioCtx.sampleRate;
+  const bufferSize = Math.floor(sr * duration);
+  const noiseBuffer = audioCtx.createBuffer(1, bufferSize, sr);
+  const data = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    // Slight decay baked into the buffer for a chunkier shape.
+    data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+  }
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = noiseBuffer;
+
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(4200, now);
+  filter.frequency.exponentialRampToValueAtTime(1200, now + duration);
+  filter.Q.value = 1.4;
+
+  const noiseGain = audioCtx.createGain();
+  noiseGain.gain.setValueAtTime(0.0001, now);
+  noiseGain.gain.exponentialRampToValueAtTime(0.22, now + 0.01);
+  noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+  noise.connect(filter);
+  filter.connect(noiseGain);
+  noiseGain.connect(audioCtx.destination);
+  noise.start(now);
+  noise.stop(now + duration);
+
+  // Bright tonal punch for the boom (higher pitched).
+  const osc = audioCtx.createOscillator();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(520, now);
+  osc.frequency.exponentialRampToValueAtTime(180, now + 0.3);
+
+  const oscGain = audioCtx.createGain();
+  oscGain.gain.setValueAtTime(0.0001, now);
+  oscGain.gain.exponentialRampToValueAtTime(0.28, now + 0.01);
+  oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+
+  osc.connect(oscGain);
+  oscGain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.45);
+}
+
+const COLORS = {
+  bg: '#0a0a0a',
+  edge: '#00fff7',
+  edgeDim: 'rgba(0,255,247,0.35)',
+  trail: '#00fff7',
+  player: '#ffffff',
+  qixA: '#ff37a6',
+  qixB: '#b14bff',
+  qixC: '#00fff7',
+  sparx: '#ffe94b',
+  captureA: 'rgba(177,75,255,0.35)',
+  captureB: 'rgba(42,107,255,0.35)'
+};
+
+/* ---------- Geometry utilities ---------- */
+
+function polygonArea(poly) {
+  let a = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const j = (i + 1) % poly.length;
+    a += poly[i].x * poly[j].y - poly[j].x * poly[i].y;
+  }
+  return Math.abs(a) / 2;
+}
+
+function pointInPolygon(p, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i].x, yi = poly[i].y;
+    const xj = poly[j].x, yj = poly[j].y;
+    const intersect = ((yi > p.y) !== (yj > p.y)) &&
+      (p.x < (xj - xi) * (p.y - yi) / (yj - yi) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function distToSegment(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  if (l2 === 0) return Math.hypot(p.x - a.x, p.y - a.y);
+  let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+function nearestEdgeParam(p, poly) {
+  // Returns { edgeIndex, t, point, dist }
+  let best = { dist: Infinity };
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const l2 = dx * dx + dy * dy || 1;
+    let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2;
+    t = Math.max(0, Math.min(1, t));
+    const px = a.x + t * dx, py = a.y + t * dy;
+    const d = Math.hypot(p.x - px, p.y - py);
+    if (d < best.dist) {
+      best = { dist: d, edgeIndex: i, t, point: { x: px, y: py } };
+    }
+  }
+  return best;
+}
+
+function onPolygonBoundary(p, poly, eps = 1.5) {
+  const n = nearestEdgeParam(p, poly);
+  return n.dist <= eps ? n : null;
+}
+
+function segIntersect(p1, p2, p3, p4) {
+  // Returns intersection point or null (excluding shared endpoints).
+  const r = { x: p2.x - p1.x, y: p2.y - p1.y };
+  const s = { x: p4.x - p3.x, y: p4.y - p3.y };
+  const denom = r.x * s.y - r.y * s.x;
+  if (denom === 0) return null;
+  const t = ((p3.x - p1.x) * s.y - (p3.y - p1.y) * s.x) / denom;
+  const u = ((p3.x - p1.x) * r.y - (p3.y - p1.y) * r.x) / denom;
+  if (t > 0 && t < 1 && u >= 0 && u <= 1) {
+    return { x: p1.x + t * r.x, y: p1.y + t * r.y, t, u };
+  }
+  return null;
+}
+
+function segmentsCross(a, b, c, d) {
+  // Strict crossing (for self-intersection).
+  function ccw(p, q, r) {
+    return (r.y - p.y) * (q.x - p.x) - (q.y - p.y) * (r.x - p.x);
+  }
+  const d1 = ccw(c, d, a);
+  const d2 = ccw(c, d, b);
+  const d3 = ccw(a, b, c);
+  const d4 = ccw(a, b, d);
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
+      ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return true;
+  return false;
+}
+
+function segmentCrossesPolygon(a, b, poly) {
+  let best = null;
+  for (let i = 0; i < poly.length; i++) {
+    const p1 = poly[i], p2 = poly[(i + 1) % poly.length];
+    const hit = segIntersect(a, b, p1, p2);
+    if (hit) {
+      if (!best || hit.t < best.t) {
+        best = { edgeIndex: i, point: { x: hit.x, y: hit.y }, t: hit.t };
+      }
+    }
+  }
+  return best;
+}
+
+function trailSelfIntersect(trail, tip) {
+  // trail: array of waypoints. tip: current head pos.
+  // Check if segment (last waypoint -> tip) crosses any earlier segment.
+  const pts = trail.concat([tip]);
+  const n = pts.length;
+  if (n < 4) return false;
+  const a = pts[n - 2], b = pts[n - 1];
+  for (let i = 0; i < n - 3; i++) {
+    if (segmentsCross(a, b, pts[i], pts[i + 1])) return true;
+  }
+  return false;
+}
+
+function splitPolygon(poly, path) {
+  // path[0] and path[last] lie on poly's boundary.
+  // Returns [polyA, polyB] where path divides the polygon.
+  const n = poly.length;
+  const startInfo = nearestEdgeParam(path[0], poly);
+  const endInfo = nearestEdgeParam(path[path.length - 1], poly);
+  const s1 = startInfo.edgeIndex + startInfo.t;
+  const s2 = endInfo.edgeIndex + endInfo.t;
+
+  function vertsForward(from, to) {
+    // Walk vertex indices in polygon order between two non-integer params.
+    const result = [];
+    let idx = Math.floor(from) + 1;
+    let fromN = from, toN = to;
+    if (toN <= fromN) toN += n;
+    while (idx <= Math.floor(toN)) {
+      // Skip vertex if it coincides with start or end param (rare).
+      result.push(poly[idx % n]);
+      idx++;
+    }
+    return result;
+  }
+
+  const mid = path.slice(1, -1);
+  const polyA = [path[0], ...vertsForward(s1, s2), path[path.length - 1], ...mid.slice().reverse()];
+  const polyB = [path[path.length - 1], ...vertsForward(s2, s1), path[0], ...mid];
+  return [polyA, polyB];
+}
+
+/* ---------- Game state ---------- */
+
+const state = {
+  mode: 'menu',      // menu, playing, dying, gameover, won, paused
+  lives: 3,
+  score: 0,
+  capturedPct: 0,
+  totalArea: 0,
+  emptyPoly: [],
+  captured: [],
+  trail: [],         // waypoints (polyline)
+  drawing: false,
+  dieTimer: 0,
+  winFlash: 0,
+  shake: 0,
+  tick: 0
+};
+
+const player = {
+  x: 0, y: 0,
+  dir: { x: 0, y: 0 },
+  speed: 2.6
+};
+
+const qix = {
+  x: 0, y: 0,
+  vx: 0, vy: 0,
+  phase: 0,
+  arms: []           // list of dynamic line segments
+};
+
+const sparx = [];    // {edgeIndex, t, speed}
+
+const keys = {};
+let inputDir = { x: 0, y: 0 };
+
+/* ---------- Init ---------- */
+
+function resetWorld() {
+  state.lives = 3;
+  state.score = 0;
+  state.capturedPct = 0;
+  state.captured = [];
+  state.trail = [];
+  state.drawing = false;
+  state.dieTimer = 0;
+  state.shake = 0;
+
+  state.emptyPoly = [
+    { x: PAD, y: PAD },
+    { x: W - PAD, y: PAD },
+    { x: W - PAD, y: H - PAD },
+    { x: PAD, y: H - PAD }
+  ];
+  state.totalArea = polygonArea(state.emptyPoly);
+
+  player.x = PAD;
+  player.y = PAD;
+  player.dir = { x: 0, y: 0 };
+
+  qix.x = W / 2;
+  qix.y = H / 2;
+  qix.vx = (Math.random() < 0.5 ? -1 : 1) * 2.2;
+  qix.vy = (Math.random() < 0.5 ? -1 : 1) * 1.9;
+  qix.phase = 0;
+  regenQixArms();
+
+  sparx.length = 0;
+  sparx.push({ edgeIndex: 0, t: 0.15, speed: 1.6, dir: 1 });
+  sparx.push({ edgeIndex: 0, t: 0.85, speed: 1.6, dir: -1 });
+  // Prime cached positions so draw works before first moveSparx.
+  for (const s of sparx) {
+    const a = state.emptyPoly[s.edgeIndex];
+    const b = state.emptyPoly[(s.edgeIndex + 1) % state.emptyPoly.length];
+    s._x = a.x + (b.x - a.x) * s.t;
+    s._y = a.y + (b.y - a.y) * s.t;
+  }
+
+  updateHud();
+}
+
+function initGame() {
+  resetWorld();
+  state.mode = 'playing';
+}
+
+function regenQixArms() {
+  qix.arms = [];
+  const count = 8;
+  for (let i = 0; i < count; i++) {
+    qix.arms.push({
+      a: Math.random() * Math.PI * 2,
+      len: 10 + Math.random() * 14,    // 10 to 24 px, closer to the collision core
+      spin: (Math.random() - 0.5) * 0.08,
+      width: 1.5 + Math.random() * 1.5
+    });
+  }
+}
+
+/* ---------- Input ---------- */
+
+window.addEventListener('keydown', (e) => {
+  keys[e.key.toLowerCase()] = true;
+  if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase())) {
+    e.preventDefault();
+  }
+  if (e.key.toLowerCase() === 'p' && state.mode === 'playing') {
+    state.mode = 'paused';
+    showOverlay('PAUSED', 'press P to resume', false);
+  } else if (e.key.toLowerCase() === 'p' && state.mode === 'paused') {
+    hideOverlay();
+    state.mode = 'playing';
+  }
+  if (e.key.toLowerCase() === 'm') {
+    toggleMute();
+  }
+});
+window.addEventListener('keyup', (e) => {
+  keys[e.key.toLowerCase()] = false;
+});
+
+// Touch controls: map D-pad taps to the same `keys` object the keyboard uses.
+(function wireTouchControls() {
+  document.querySelectorAll('#touchpad .tbtn').forEach((btn) => {
+    const key = btn.dataset.key;
+    const press = (e) => {
+      e.preventDefault();
+      keys[key] = true;
+      btn.classList.add('active');
+    };
+    const release = (e) => {
+      e.preventDefault();
+      keys[key] = false;
+      btn.classList.remove('active');
+    };
+    btn.addEventListener('touchstart', press, { passive: false });
+    btn.addEventListener('touchend', release, { passive: false });
+    btn.addEventListener('touchcancel', release, { passive: false });
+    btn.addEventListener('mousedown', press);
+    btn.addEventListener('mouseup', release);
+    btn.addEventListener('mouseleave', release);
+  });
+
+  const pauseBtn = document.getElementById('pauseBtn');
+  if (pauseBtn) {
+    pauseBtn.addEventListener('click', () => {
+      if (state.mode === 'playing') {
+        state.mode = 'paused';
+        showOverlay('PAUSED', 'tap resume to continue', false);
+        const p = document.getElementById('panel');
+        const btn = document.createElement('button');
+        btn.textContent = 'RESUME';
+        btn.addEventListener('click', () => {
+          hideOverlay();
+          state.mode = 'playing';
+        });
+        p.appendChild(btn);
+      } else if (state.mode === 'paused') {
+        hideOverlay();
+        state.mode = 'playing';
+      }
+    });
+  }
+  const muteBtn = document.getElementById('muteBtn');
+  if (muteBtn) {
+    muteBtn.addEventListener('click', () => {
+      toggleMute();
+      muteBtn.style.opacity = audioMuted ? 0.5 : 1;
+    });
+  }
+})();
+
+// Stop the page from scrolling while the game is running on mobile.
+document.addEventListener('touchmove', (e) => {
+  if (e.target && e.target.closest('#touchpad')) {
+    e.preventDefault();
+  }
+}, { passive: false });
+
+function readInput() {
+  let dx = 0, dy = 0;
+  if (keys['arrowup'] || keys['w']) dy = -1;
+  else if (keys['arrowdown'] || keys['s']) dy = 1;
+  else if (keys['arrowleft'] || keys['a']) dx = -1;
+  else if (keys['arrowright'] || keys['d']) dx = 1;
+  inputDir = { x: dx, y: dy };
+}
+
+/* ---------- Player logic ---------- */
+
+function tryMovePlayer() {
+  if (state.mode !== 'playing') return;
+  if (inputDir.x === 0 && inputDir.y === 0) return;
+
+  const step = player.speed;
+  const nx = player.x + inputDir.x * step;
+  const ny = player.y + inputDir.y * step;
+  const newPos = { x: nx, y: ny };
+
+  if (!state.drawing) {
+    const onB = onPolygonBoundary(newPos, state.emptyPoly, 2.0);
+    if (onB) {
+      player.x = onB.point.x;
+      player.y = onB.point.y;
+      player.dir = { x: inputDir.x, y: inputDir.y };
+    } else if (pointInPolygon(newPos, state.emptyPoly)) {
+      // Start drawing.
+      state.drawing = true;
+      state.trail = [{ x: player.x, y: player.y }];
+      player.dir = { x: inputDir.x, y: inputDir.y };
+      player.x = nx;
+      player.y = ny;
+    }
+    // else: move would leave the play area; blocked.
+  } else {
+    // Disallow reverse.
+    if (inputDir.x === -player.dir.x && inputDir.y === -player.dir.y &&
+        (player.dir.x !== 0 || player.dir.y !== 0)) {
+      return;
+    }
+    // Perpendicular turn: push waypoint.
+    if (inputDir.x !== player.dir.x || inputDir.y !== player.dir.y) {
+      state.trail.push({ x: player.x, y: player.y });
+      player.dir = { x: inputDir.x, y: inputDir.y };
+    }
+
+    // Determine target. Clamp to the polygon so the player can never exit.
+    let target = newPos;
+    let closeNow = false;
+    const oldPos = { x: player.x, y: player.y };
+
+    const onBNew = onPolygonBoundary(newPos, state.emptyPoly, 1.5);
+    const insideNew = pointInPolygon(newPos, state.emptyPoly);
+
+    if (onBNew) {
+      // Landed on a captured edge, close the trail.
+      target = onBNew.point;
+      closeNow = true;
+    } else if (!insideNew) {
+      // Move would exit the polygon. Find exit point or clamp to nearest edge.
+      const cross = segmentCrossesPolygon(oldPos, newPos, state.emptyPoly);
+      if (cross) {
+        target = cross.point;
+      } else {
+        const np = nearestEdgeParam(newPos, state.emptyPoly);
+        target = np.point;
+      }
+      closeNow = true;
+    }
+    // else: still strictly inside, keep drawing.
+
+    if (trailSelfIntersect(state.trail, target)) {
+      killPlayer('trail');
+      return;
+    }
+
+    player.x = target.x;
+    player.y = target.y;
+
+    if (closeNow) {
+      state.trail.push(target);
+      closeTrailAndCapture();
+    }
+  }
+}
+
+function closeTrailAndCapture() {
+  const path = state.trail;
+  if (path.length < 2) {
+    state.trail = [];
+    state.drawing = false;
+    return;
+  }
+
+  const parts = splitPolygon(state.emptyPoly, path);
+  if (!parts) {
+    state.trail = [];
+    state.drawing = false;
+    return;
+  }
+  const [a, b] = parts;
+  const aHasQix = pointInPolygon({ x: qix.x, y: qix.y }, a);
+  const keep = aHasQix ? a : b;
+  const capture = aHasQix ? b : a;
+
+  state.captured.push(capture);
+  state.emptyPoly = keep;
+
+  const capturedArea = state.captured.reduce((s, p) => s + polygonArea(p), 0);
+  state.capturedPct = (capturedArea / state.totalArea) * 100;
+  state.score += Math.round(polygonArea(capture) / 80);
+
+  // Snap player to the new boundary.
+  const snap = nearestEdgeParam({ x: player.x, y: player.y }, state.emptyPoly);
+  player.x = snap.point.x;
+  player.y = snap.point.y;
+  player.dir = { x: 0, y: 0 };
+
+  // Re-anchor sparx to new boundary.
+  for (const s of sparx) {
+    const spos = sparxPosition(s, path);
+    const re = nearestEdgeParam(spos, state.emptyPoly);
+    s.edgeIndex = re.edgeIndex;
+    s.t = re.t;
+  }
+
+  state.trail = [];
+  state.drawing = false;
+  updateHud();
+
+  if (state.capturedPct >= 75) {
+    winGame();
+  }
+}
+
+function sparxPosition(s, _path) {
+  // Find the sparx world position from its current edge/t on the OLD polygon.
+  // Called BEFORE emptyPoly is replaced? Here we've already replaced it; but
+  // the old polygon isn't kept. Instead we use the last-known xy cached.
+  // Simpler: recompute purely from nearest point using last xy.
+  return { x: s._x ?? W / 2, y: s._y ?? H / 2 };
+}
+
+/* ---------- Qix ---------- */
+
+function moveQix() {
+  const old = { x: qix.x, y: qix.y };
+  let steps = 2;
+  let vx = qix.vx, vy = qix.vy;
+  for (let s = 0; s < steps; s++) {
+    const next = { x: qix.x + vx / steps, y: qix.y + vy / steps };
+    if (pointInPolygon(next, state.emptyPoly)) {
+      qix.x = next.x;
+      qix.y = next.y;
+    } else {
+      const cross = segmentCrossesPolygon({ x: qix.x, y: qix.y }, next, state.emptyPoly);
+      if (cross) {
+        const e = state.emptyPoly[cross.edgeIndex];
+        const ne = state.emptyPoly[(cross.edgeIndex + 1) % state.emptyPoly.length];
+        const ex = ne.x - e.x, ey = ne.y - e.y;
+        const elen = Math.hypot(ex, ey) || 1;
+        const nx = -ey / elen, ny = ex / elen;
+        const d = vx * nx + vy * ny;
+        vx = vx - 2 * d * nx;
+        vy = vy - 2 * d * ny;
+        vx += (Math.random() - 0.5) * 0.4;
+        vy += (Math.random() - 0.5) * 0.4;
+        const sp = Math.hypot(vx, vy) || 1;
+        const tgt = 2.6;
+        vx = vx / sp * tgt;
+        vy = vy / sp * tgt;
+        qix.x = cross.point.x - vx * 0.5;
+        qix.y = cross.point.y - vy * 0.5;
+        if (!pointInPolygon({x: qix.x, y: qix.y}, state.emptyPoly)) {
+          qix.x = old.x; qix.y = old.y;
+        }
+      } else {
+        vx = -vx; vy = -vy;
+      }
+    }
+  }
+  qix.vx = vx; qix.vy = vy;
+  qix.phase += 0.08;
+  for (const arm of qix.arms) {
+    arm.a += arm.spin;
+    arm.len += Math.sin(qix.phase + arm.a) * 0.4;
+    arm.len = Math.max(14, Math.min(44, arm.len));
+  }
+
+  // Check Qix vs trail collision.
+  // Use the Qix CORE (center) against trail segments with a distance
+  // threshold that matches the visible glowing body. The spinning arms
+  // are visual flourish only, not collision geometry.
+  if (state.drawing && state.trail.length >= 1) {
+    const pts = state.trail.concat([{ x: player.x, y: player.y }]);
+    const threshold = 14;
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (distToSegment({ x: qix.x, y: qix.y }, pts[i], pts[i + 1]) < threshold) {
+        killPlayer('qix');
+        return;
+      }
+    }
+    // Direct Qix vs player contact when drawing.
+    if (Math.hypot(player.x - qix.x, player.y - qix.y) < threshold) {
+      killPlayer('qix');
+      return;
+    }
+  }
+}
+
+/* ---------- Sparx ---------- */
+
+function moveSparx() {
+  const poly = state.emptyPoly;
+  const n = poly.length;
+  for (const s of sparx) {
+    const a = poly[s.edgeIndex];
+    const b = poly[(s.edgeIndex + 1) % n];
+    const elen = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const dt = (s.speed / elen) * s.dir;
+    s.t += dt;
+    while (s.t > 1) {
+      s.t -= 1;
+      s.edgeIndex = (s.edgeIndex + 1) % n;
+    }
+    while (s.t < 0) {
+      s.t += 1;
+      s.edgeIndex = (s.edgeIndex - 1 + n) % n;
+    }
+    const ea = poly[s.edgeIndex];
+    const eb = poly[(s.edgeIndex + 1) % n];
+    s._x = ea.x + (eb.x - ea.x) * s.t;
+    s._y = ea.y + (eb.y - ea.y) * s.t;
+
+    // Collision with player if not drawing.
+    if (!state.drawing) {
+      if (Math.hypot(player.x - s._x, player.y - s._y) < 7) {
+        killPlayer('sparx');
+        return;
+      }
+    }
+    // Collision with trail endpoint (start of trail).
+    if (state.drawing && state.trail.length > 0) {
+      const start = state.trail[0];
+      if (Math.hypot(start.x - s._x, start.y - s._y) < 6) {
+        killPlayer('sparx');
+        return;
+      }
+    }
+  }
+}
+
+/* ---------- Death & win ---------- */
+
+function killPlayer(reason) {
+  if (state.mode !== 'playing') return;
+  state.mode = 'dying';
+  state.dieTimer = 60;
+  state.shake = 20;
+  state.lives -= 1;
+  updateHud();
+  playExplosion();
+}
+
+function respawn() {
+  state.trail = [];
+  state.drawing = false;
+  // Place on a vertex of the empty polygon.
+  const v = state.emptyPoly[0];
+  player.x = v.x;
+  player.y = v.y;
+  player.dir = { x: 0, y: 0 };
+  if (state.lives <= 0) {
+    state.mode = 'gameover';
+    showOverlay('GAME OVER', `Captured ${state.capturedPct.toFixed(1)}%`, true);
+  } else {
+    state.mode = 'playing';
+  }
+}
+
+function winGame() {
+  state.mode = 'won';
+  state.winFlash = 90;
+  showOverlay('GRID BREACHED', `Captured ${state.capturedPct.toFixed(1)}%, Score ${state.score}`, true);
+}
+
+/* ---------- Rendering ---------- */
+
+function draw() {
+  const sx = state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
+  const sy = state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
+  if (state.shake > 0) state.shake *= 0.85;
+
+  ctx.save();
+  ctx.translate(sx, sy);
+
+  // Background.
+  ctx.fillStyle = COLORS.bg;
+  ctx.fillRect(0, 0, W, H);
+  if (bgImageReady) {
+    // Cover the full canvas while preserving aspect ratio.
+    const imgRatio = bgImage.width / bgImage.height;
+    const canvasRatio = W / H;
+    let dw = W, dh = H, dx = 0, dy = 0;
+    if (imgRatio > canvasRatio) {
+      dh = H;
+      dw = H * imgRatio;
+      dx = (W - dw) / 2;
+    } else {
+      dw = W;
+      dh = W / imgRatio;
+      dy = (H - dh) / 2;
+    }
+    ctx.drawImage(bgImage, dx, dy, dw, dh);
+    // Dark scrim so neon gameplay stays readable.
+    ctx.fillStyle = 'rgba(10,10,10,0.55)';
+    ctx.fillRect(0, 0, W, H);
+  }
+  drawBackdropGrid();
+
+  // Captured polygons.
+  for (const p of state.captured) drawCapturedPolygon(p);
+
+  // Empty polygon border.
+  drawEmptyPolygonBorder();
+
+  // Current trail.
+  if (state.drawing) drawTrail();
+
+  // Qix.
+  drawQix();
+
+  // Sparx.
+  drawSparx();
+
+  // Player.
+  drawPlayer();
+
+  // Death flash.
+  if (state.mode === 'dying') {
+    ctx.fillStyle = `rgba(255,55,166,${0.35 * (state.dieTimer / 60)})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+  if (state.mode === 'won' && state.winFlash > 0) {
+    ctx.fillStyle = `rgba(0,255,247,${0.25 * (state.winFlash / 90)})`;
+    ctx.fillRect(0, 0, W, H);
+    state.winFlash--;
+  }
+
+  ctx.restore();
+}
+
+function drawBackdropGrid() {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0,255,247,0.04)';
+  ctx.lineWidth = 1;
+  const gap = 40;
+  for (let x = 0; x < W; x += gap) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (let y = 0; y < H; y += gap) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawCapturedPolygon(poly) {
+  ctx.save();
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, 'rgba(177,75,255,0.38)');
+  g.addColorStop(0.5, 'rgba(42,107,255,0.32)');
+  g.addColorStop(1, 'rgba(0,255,247,0.28)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(poly[0].x, poly[0].y);
+  for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+  ctx.closePath();
+  ctx.fill();
+  // Inner glow edges.
+  ctx.strokeStyle = 'rgba(0,255,247,0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.shadowBlur = 12;
+  ctx.shadowColor = COLORS.edge;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawEmptyPolygonBorder() {
+  const poly = state.emptyPoly;
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = COLORS.edge;
+  ctx.shadowBlur = 18;
+  ctx.shadowColor = COLORS.edge;
+  ctx.beginPath();
+  ctx.moveTo(poly[0].x, poly[0].y);
+  for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTrail() {
+  ctx.save();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = COLORS.trail;
+  ctx.shadowBlur = 20;
+  ctx.shadowColor = COLORS.trail;
+  ctx.beginPath();
+  ctx.moveTo(state.trail[0].x, state.trail[0].y);
+  for (let i = 1; i < state.trail.length; i++) ctx.lineTo(state.trail[i].x, state.trail[i].y);
+  ctx.lineTo(player.x, player.y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawQix() {
+  ctx.save();
+  ctx.translate(qix.x, qix.y);
+  for (let i = 0; i < qix.arms.length; i++) {
+    const arm = qix.arms[i];
+    const len = arm.len;
+    const color = [COLORS.qixA, COLORS.qixB, COLORS.qixC][i % 3];
+    ctx.strokeStyle = color;
+    ctx.shadowBlur = 14;
+    ctx.shadowColor = color;
+    ctx.lineWidth = arm.width;
+    ctx.beginPath();
+    ctx.moveTo(-Math.cos(arm.a) * len, -Math.sin(arm.a) * len);
+    ctx.lineTo(Math.cos(arm.a) * len, Math.sin(arm.a) * len);
+    ctx.stroke();
+  }
+  // Hit zone ring (subtle) so the player can read the danger radius.
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(255,55,166,0.35)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(0, 0, 14, 0, Math.PI * 2);
+  ctx.stroke();
+  // Core.
+  ctx.shadowBlur = 20;
+  ctx.shadowColor = COLORS.qixA;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(0, 0, 4 + Math.sin(qix.phase * 2) * 1.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawSparx() {
+  ctx.save();
+  for (const s of sparx) {
+    if (s._x == null) continue;
+    ctx.shadowBlur = 18;
+    ctx.shadowColor = COLORS.sparx;
+    const grad = ctx.createRadialGradient(s._x, s._y, 0, s._x, s._y, 9);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.5, COLORS.sparx);
+    grad.addColorStop(1, 'rgba(255,233,75,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(s._x, s._y, 9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawPlayer() {
+  ctx.save();
+  ctx.shadowBlur = 16;
+  ctx.shadowColor = state.drawing ? COLORS.trail : '#ffffff';
+  ctx.fillStyle = state.drawing ? COLORS.trail : '#ffffff';
+  const pulse = 1 + Math.sin(state.tick * 0.12) * 0.15;
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, 5 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+  // Outline ring.
+  ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------- HUD + overlay ---------- */
+
+function updateHud() {
+  document.getElementById('lives').textContent = state.lives;
+  document.getElementById('score').textContent = state.score;
+  const pctEl = document.getElementById('pct');
+  pctEl.textContent = state.capturedPct.toFixed(1) + '%';
+  pctEl.classList.toggle('win', state.capturedPct >= 75);
+  document.getElementById('barFill').style.width =
+    Math.min(100, (state.capturedPct / 75) * 100) + '%';
+}
+
+function showOverlay(title, subtitle, retry) {
+  const overlay = document.getElementById('overlay');
+  const panel = document.getElementById('panel');
+  panel.innerHTML = `
+    <h1>${title}</h1>
+    <div class="sub">${subtitle}</div>
+    ${retry ? '<button id="startBtn">RESTART</button>' : ''}
+    <div class="ctrl">
+      Move: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or Arrows<br/>
+      Pause: <kbd>P</kbd> &nbsp; Mute: <kbd>M</kbd>
+    </div>`;
+  overlay.classList.remove('hidden');
+  if (retry) {
+    document.getElementById('startBtn').addEventListener('click', startClicked);
+  }
+}
+
+function hideOverlay() {
+  document.getElementById('overlay').classList.add('hidden');
+}
+
+async function startClicked() {
+  hideOverlay();
+  // Web Audio requires a user gesture to create the context in many browsers,
+  // so load and start on the ENGAGE click rather than on page load.
+  if (!audioBuffer) {
+    await loadAudio();
+  }
+  startAudio();
+  initGame();
+}
+
+document.getElementById('startBtn').addEventListener('click', startClicked);
+
+/* ---------- Main loop ---------- */
+
+function step() {
+  requestAnimationFrame(step);   // schedule next frame first so errors never kill the loop
+  try {
+    state.tick++;
+    readInput();
+
+    if (state.mode === 'playing') {
+      tryMovePlayer();
+      moveQix();
+      moveSparx();
+    } else if (state.mode === 'dying') {
+      state.dieTimer--;
+      if (state.dieTimer <= 0) respawn();
+    }
+
+    draw();
+  } catch (err) {
+    console.error('frame error:', err);
+  }
+}
+
+resetWorld();                    // prime world so menu has a valid backdrop
+requestAnimationFrame(step);
+
+/* ---------- Responsive canvas ---------- */
+
+function fitCanvas() {
+  const ratio = W / H;
+  const wv = window.innerWidth;
+  const hv = window.innerHeight;
+  let cw = wv, ch = wv / ratio;
+  if (ch > hv) { ch = hv; cw = hv * ratio; }
+  canvas.style.width = Math.floor(cw) + 'px';
+  canvas.style.height = Math.floor(ch) + 'px';
+}
+window.addEventListener('resize', fitCanvas);
+fitCanvas();
+</script>
+</body>
+</html>
